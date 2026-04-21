@@ -111,12 +111,7 @@ class Monitor:
         utc = value['time']['utc']['value'][0]
         i_avg = value['signals']['current']['avg']['value']
         v_avg = value['signals']['voltage']['avg']['value']
-        #print("I " + str(i_avg) + " V " + str(v_avg))
         window.setAmpValue(i_avg)
-        #self._stat_buffer.append((utc, i_avg, v_avg))
-        #self._stat_buffer = self._stat_buffer[-self._summary_fs:]
-        # print(f'{i_avg} {v_avg}')
- 
 
     def _summary_xlsx_close(self):
         if self._summary_xlsx is not None:
@@ -170,7 +165,7 @@ def mon_start():
         cnt = 0
         try:
             while not window.isTimeToExit():
-                time.sleep(0.010)
+                time.sleep(0.020)
                 cnt += 1
         except KeyboardInterrupt:
             pass

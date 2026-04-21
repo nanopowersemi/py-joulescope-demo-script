@@ -5,7 +5,6 @@ from PyQt6.QtCore import pyqtSignal as Signal, pyqtSlot as Slot
 from PyQt6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis, QCategoryAxis
 import math
 
-graph_num_samples = 1000
 
 class Receiver(QObject):
     
@@ -48,6 +47,7 @@ class ImageManipulator(QWidget):
         
         self.time_to_exit = False
 
+        self.graph_num_samples = 30*50
         self.receiver = Receiver()
         self.receiver.setWidgetRef(self)
         self.sender_obj = Sender()
@@ -57,7 +57,7 @@ class ImageManipulator(QWidget):
         self.yval_max = 0
         self.yval_min = 1000
         
-        self.setWindowTitle("Image App")
+        self.setWindowTitle("Joulescope Current Visualizer")
         self.resize(720, 1100)
 
         # Scene and View setup
@@ -123,7 +123,7 @@ class ImageManipulator(QWidget):
         self.avg_chart.addAxis(self.axis_x, Qt.AlignmentFlag.AlignBottom)
         self.axis_y = QCategoryAxis()
         self.avg_chart.addAxis(self.axis_y, Qt.AlignmentFlag.AlignLeft)
-        self.axis_x.setRange(0, graph_num_samples)
+        self.axis_x.setRange(0, self.graph_num_samples / 50)
         self.axis_y.append("1 nA", 0.5)
         self.axis_y.append("10 nA", 1.5)
         self.axis_y.append("100 nA", 2.5)
@@ -153,8 +153,30 @@ class ImageManipulator(QWidget):
         self.button_reset = QPushButton("Reset Average")
         self.button_reset.clicked.connect(self.onButtonReset)
 
+        layout_range_buttons = QVBoxLayout()
+        layout_range_buttons.setDirection(QVBoxLayout.Direction.LeftToRight)
+        self.button_range_1 = QPushButton("1 second")
+        self.button_range_1.clicked.connect(self.onButtonRange1sec)
+        layout_range_buttons.addWidget(self.button_range_1)
+        self.button_range_2 = QPushButton("5 seconds")
+        self.button_range_2.clicked.connect(self.onButtonRange5sec)
+        layout_range_buttons.addWidget(self.button_range_2)
+        self.button_range_3 = QPushButton("30 seconds")
+        self.button_range_3.clicked.connect(self.onButtonRange30sec)
+        layout_range_buttons.addWidget(self.button_range_3)
+        self.button_range_4 = QPushButton("1 minute")
+        self.button_range_4.clicked.connect(self.onButtonRange1minute)
+        layout_range_buttons.addWidget(self.button_range_4)
+        self.button_range_5 = QPushButton("2 minutes")
+        self.button_range_5.clicked.connect(self.onButtonRange2minute)
+        layout_range_buttons.addWidget(self.button_range_5)
+        self.button_range_6 = QPushButton("5 minutes")
+        self.button_range_6.clicked.connect(self.onButtonRange5minute)
+        layout_range_buttons.addWidget(self.button_range_6)
+
         layout = QVBoxLayout()
         layout.addWidget(self.view)
+        layout.addLayout(layout_range_buttons)
         layout.addWidget(self.button_reset)
         self.setLayout(layout)
 
@@ -166,6 +188,31 @@ class ImageManipulator(QWidget):
         self.i_avg_accumulator = 0
         self.yval_max = 0
         self.yval_min = 1000
+        self.axis_x.setRange(0, self.graph_num_samples / 50)
+
+    def onButtonRange1sec(self):
+        self.graph_num_samples = 1*50
+        self.onButtonReset()
+
+    def onButtonRange5sec(self):
+        self.graph_num_samples = 5*50
+        self.onButtonReset()
+
+    def onButtonRange30sec(self):
+        self.graph_num_samples = 30*50
+        self.onButtonReset()
+
+    def onButtonRange1minute(self):
+        self.graph_num_samples = 60*50
+        self.onButtonReset()
+
+    def onButtonRange2minute(self):
+        self.graph_num_samples = 2*60*50
+        self.onButtonReset()
+
+    def onButtonRange5minute(self):
+        self.graph_num_samples = 5*60*50
+        self.onButtonReset()
 
     def closeEvent(self, event: QCloseEvent):
         self.time_to_exit = True
@@ -181,7 +228,7 @@ class ImageManipulator(QWidget):
         self.i_avg_accumulator += value
         self.data.append(value)
 
-        if len(self.data) > graph_num_samples:
+        if len(self.data) > self.graph_num_samples:
             last_val = self.data.pop(0)
             self.i_avg_accumulator -= last_val
 
@@ -210,7 +257,7 @@ class ImageManipulator(QWidget):
         if logvalue < self.yval_min:
             self.yval_min = logvalue
         
-        new_points = [QPointF(i, math.log10(val) + 9) for i, val in enumerate(self.data)]
+        new_points = [QPointF(i/50, math.log10(val) + 9) for i, val in enumerate(self.data)]
         self.data_series.replace(new_points) 
         self.axis_y.setRange(self.yval_min - 0.5, self.yval_max + 0.5)
         self.update()
