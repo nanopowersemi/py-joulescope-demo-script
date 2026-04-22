@@ -1,5 +1,5 @@
-from PyQt6.QtWidgets import QApplication, QMainWindow, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QVBoxLayout, QWidget, QSlider, QGraphicsSimpleTextItem, QPushButton
-from PyQt6.QtGui import QPixmap, QColor, QPainter, QFont, QCloseEvent
+from PyQt6.QtWidgets import QApplication, QMainWindow, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QVBoxLayout, QWidget, QGraphicsSimpleTextItem, QPushButton, QFrame
+from PyQt6.QtGui import QPixmap, QColor, QBrush, QPainter, QFont, QCloseEvent, QPalette
 from PyQt6.QtCore import Qt, QObject, QPointF
 from PyQt6.QtCore import pyqtSignal as Signal, pyqtSlot as Slot
 from PyQt6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis, QCategoryAxis
@@ -47,6 +47,7 @@ class ImageManipulator(QWidget):
         
         self.time_to_exit = False
 
+        self.bg_color = "#333333"
         self.graph_num_samples = 30*50
         self.receiver = Receiver()
         self.receiver.setWidgetRef(self)
@@ -58,12 +59,18 @@ class ImageManipulator(QWidget):
         self.yval_min = 1000
         
         self.setWindowTitle("Joulescope Current Visualizer")
+        #self.setStyleSheet("background-color: #777777;")
+        pal = self.palette()
+        pal.setColor(QPalette.ColorRole.Window, QColor(self.bg_color))
+        self.setPalette(pal)
         self.resize(720, 1100)
 
         # Scene and View setup
         self.scene = QGraphicsScene()
         self.view = QGraphicsView(self.scene)
-        
+        self.view.setBackgroundBrush(QBrush(QColor(self.bg_color)))
+        self.view.setFrameStyle(QFrame.Shape.NoFrame)
+
         # Connect the signal
         self.sender_obj.avgValueSignal.connect(self.receiver.setAvgValue)
 
@@ -188,30 +195,30 @@ class ImageManipulator(QWidget):
         self.i_avg_accumulator = 0
         self.yval_max = 0
         self.yval_min = 1000
-        self.axis_x.setRange(0, self.graph_num_samples / 50)
+        self.axis_x.setRange(0, self.graph_num_samples / 50 / 2)
 
     def onButtonRange1sec(self):
-        self.graph_num_samples = 1*50
+        self.graph_num_samples = 1*50*2
         self.onButtonReset()
 
     def onButtonRange5sec(self):
-        self.graph_num_samples = 5*50
+        self.graph_num_samples = 5*50*2
         self.onButtonReset()
 
     def onButtonRange30sec(self):
-        self.graph_num_samples = 30*50
+        self.graph_num_samples = 30*50*2
         self.onButtonReset()
 
     def onButtonRange1minute(self):
-        self.graph_num_samples = 60*50
+        self.graph_num_samples = 60*50*2
         self.onButtonReset()
 
     def onButtonRange2minute(self):
-        self.graph_num_samples = 2*60*50
+        self.graph_num_samples = 2*60*50*2
         self.onButtonReset()
 
     def onButtonRange5minute(self):
-        self.graph_num_samples = 5*60*50
+        self.graph_num_samples = 5*60*50*2
         self.onButtonReset()
 
     def closeEvent(self, event: QCloseEvent):
@@ -248,7 +255,7 @@ class ImageManipulator(QWidget):
         self.text_amp_value.setText(floatToCurrent(value))
         self.text_amp_value.setX(320 - self.text_amp_value.boundingRect().width()/2)
 
-        self.text_amp_avg_value.setText(floatToCurrent(self.i_avg))
+        self.text_amp_avg_value.setText("Average: " + floatToCurrent(self.i_avg))
         self.text_amp_avg_value.setX(320 - self.text_amp_avg_value.boundingRect().width()/2)
             
         # Efficient update without clearing
@@ -257,7 +264,7 @@ class ImageManipulator(QWidget):
         if logvalue < self.yval_min:
             self.yval_min = logvalue
         
-        new_points = [QPointF(i/50, math.log10(val) + 9) for i, val in enumerate(self.data)]
+        new_points = [QPointF(i/50/2, math.log10(val) + 9) for i, val in enumerate(self.data)]
         self.data_series.replace(new_points) 
         self.axis_y.setRange(self.yval_min - 0.5, self.yval_max + 0.5)
         self.update()
