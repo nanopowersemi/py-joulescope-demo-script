@@ -81,7 +81,6 @@ class ImageManipulator(QWidget):
         self.item = QGraphicsPixmapItem(self.pixmap)
         self.item2 = QGraphicsPixmapItem(self.pixmap2)
         self.item3 = QGraphicsPixmapItem(self.pixmap3)
-        #self.item.setFlag(QGraphicsPixmapItem.ItemIsMovable) # Allows dragging
         self.item.setTransformOriginPoint(0,0) # Set origin to center
         self.item.setScale(0.3125)
         self.item.setPos(0, 0)
@@ -117,6 +116,9 @@ class ImageManipulator(QWidget):
         ## Create Line Chart
         # 1. Create a QLineSeries instance
         self.data = []
+        self.data_decimated = []
+        self.decimate_counter = 0
+        self.decimate_avg = 0
         self.data_series = QLineSeries()
 
         # 2. Create a QChart instance and add the series
@@ -192,6 +194,9 @@ class ImageManipulator(QWidget):
 
     def onButtonReset(self):
         self.data.clear()
+        self.data_decimated.clear()
+        self.decimate_avg = 0
+        self.decimate_counter = 0
         self.i_avg_accumulator = 0
         self.yval_max = 0
         self.yval_min = 1000
@@ -234,10 +239,20 @@ class ImageManipulator(QWidget):
 
         self.i_avg_accumulator += value
         self.data.append(value)
+        self.decimate_counter += 1
+
+        self.decimate_avg += value
+        if self.decimate_counter >= 4:
+            self.decimate_counter = 0
+            self.data_decimated.append(self.decimate_avg / 4)
+            self.decimate_avg = 0
 
         if len(self.data) > self.graph_num_samples:
             last_val = self.data.pop(0)
             self.i_avg_accumulator -= last_val
+
+        if len(self.data_decimated) > (self.graph_num_samples / 4):
+            self.data_decimated.pop(0)
 
         logvalue = math.log10(value) + 9
 
@@ -264,7 +279,7 @@ class ImageManipulator(QWidget):
         if logvalue < self.yval_min:
             self.yval_min = logvalue
         
-        new_points = [QPointF(i/50/2, math.log10(val) + 9) for i, val in enumerate(self.data)]
+        new_points = [QPointF(i/50*2, math.log10(val) + 9) for i, val in enumerate(self.data_decimated)]
         self.data_series.replace(new_points) 
         self.axis_y.setRange(self.yval_min - 0.5, self.yval_max + 0.5)
         self.update()
