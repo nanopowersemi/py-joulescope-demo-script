@@ -2,3 +2,5 @@ openpyxl
 pyjoulescope_driver
 numpy
 PyQt6
+PyQt6-Charts
+pyjls

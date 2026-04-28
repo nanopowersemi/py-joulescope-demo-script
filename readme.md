@@ -5,7 +5,26 @@ This script will show the current and average current consumption of a connected
 The GUI will highlight the nanoAmp range (in blue) and is intended for use with demos that run an average of less 1uA (arguably the requirement for a nanoAmp system). 
 
 ## Install dependencies
-The script is based on Python3, which needs to be installed based on the system. 
+The script is based on Python3, which needs to be installed based on the system:
 
-To run
-- python .\main.py
+1) Install Python3 for your operating system
+
+2) Ensure the pip package manager is installed for Python3
+
+3) Ensure python and pip can be called from the command line. Might need environment variable setup on Windows.
+
+4) Store the files of this script in a local folder on the PC
+
+5) From this folder, install the necessary Python libraries using pip:
+    *pip install -r requirements.txt*
+
+## Running the script
+
+1) Connect the JouleScope and run the script:
+   *python main.py*
+
+## Todo
+- Fix lines in chart, make 1uA line match 1uA number
+- Allow pausing of the chart
+- Show current and time when mouseover chart
+- Power/Current toggle
