@@ -134,6 +134,7 @@ class ImageManipulator(QWidget):
         self.axis_y = QCategoryAxis()
         self.avg_chart.addAxis(self.axis_y, Qt.AlignmentFlag.AlignLeft)
         self.axis_x.setRange(0, 30)
+        self.axis_x.setLabelFormat("%i sec")
         label_list = ['1 nA', '2 nA', '5 nA', '10 nA', '20 nA', '50 nA', '100 nA', '200 nA', '500 nA', '1 μA', '2 μA', '5 μA', '10 μA', '20 μA', '50 μA', '100 μA', '200 μA', '500 μA', '1 mA', '2 mA', '5 mA', '10 mA', '20 mA', '50 mA', '100 mA', '200 mA', '500 mA', '1 A', '2 A', '5 A']
         for i in range(0,9):
             self.axis_y.append(label_list[i*3+0], i + 0)
