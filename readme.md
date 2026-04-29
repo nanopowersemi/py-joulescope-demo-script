@@ -28,3 +28,10 @@ The script is based on Python3, which needs to be installed based on the system:
 - Allow pausing of the chart
 - Show current and time when mouseover chart
 - Power/Current toggle
+- Improved scaling of GUI, support for wide aspect ratio
+- Add seconds to X axis in the graph
+- Fix auto scaling issue with decimation
+- Remove decimation for short time windows
+- Remove 1 second button selector
+- Show voltage in the graph
+- Add CR2032 battery life dial
