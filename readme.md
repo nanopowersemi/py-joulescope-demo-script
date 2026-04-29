@@ -23,7 +23,8 @@ The script is based on Python3, which needs to be installed based on the system:
 1) Connect the JouleScope and run the script:
    *python main.py*
 
-## Todo
+## TODO
+
 - Fix lines in chart, make 1uA line match 1uA number
 - Allow pausing of the chart
 - Show current and time when mouseover chart
@@ -32,6 +33,8 @@ The script is based on Python3, which needs to be installed based on the system:
 - Add seconds to X axis in the graph
 - Fix auto scaling issue with decimation
 - Remove decimation for short time windows
-- Remove 1 second button selector
 - Show voltage in the graph
 - Add CR2032 battery life dial
+
+## TODO - Completed
+- Remove 1 second button selector

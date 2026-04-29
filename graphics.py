@@ -164,9 +164,6 @@ class ImageManipulator(QWidget):
 
         layout_range_buttons = QVBoxLayout()
         layout_range_buttons.setDirection(QVBoxLayout.Direction.LeftToRight)
-        self.button_range_1 = QPushButton("1 second")
-        self.button_range_1.clicked.connect(self.onButtonRange1sec)
-        layout_range_buttons.addWidget(self.button_range_1)
         self.button_range_2 = QPushButton("5 seconds")
         self.button_range_2.clicked.connect(self.onButtonRange5sec)
         layout_range_buttons.addWidget(self.button_range_2)
@@ -201,10 +198,6 @@ class ImageManipulator(QWidget):
         self.yval_max = 0
         self.yval_min = 1000
         self.axis_x.setRange(0, self.graph_num_samples / 50 / 2)
-
-    def onButtonRange1sec(self):
-        self.graph_num_samples = 1*50*2
-        self.onButtonReset()
 
     def onButtonRange5sec(self):
         self.graph_num_samples = 5*50*2
