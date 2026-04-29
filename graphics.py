@@ -119,6 +119,7 @@ class ImageManipulator(QWidget):
         self.data_decimated = []
         self.decimate_counter = 0
         self.decimate_avg = 0
+        self.decimate_factor = 4
         self.data_series = QLineSeries()
 
         # 2. Create a QChart instance and add the series
@@ -201,22 +202,27 @@ class ImageManipulator(QWidget):
 
     def onButtonRange5sec(self):
         self.graph_num_samples = 5*50*2
+        self.decimate_factor = 1
         self.onButtonReset()
 
     def onButtonRange30sec(self):
         self.graph_num_samples = 30*50*2
+        self.decimate_factor = 2
         self.onButtonReset()
 
     def onButtonRange1minute(self):
         self.graph_num_samples = 60*50*2
+        self.decimate_factor = 4
         self.onButtonReset()
 
     def onButtonRange2minute(self):
         self.graph_num_samples = 2*60*50*2
+        self.decimate_factor = 4
         self.onButtonReset()
 
     def onButtonRange5minute(self):
         self.graph_num_samples = 5*60*50*2
+        self.decimate_factor = 8
         self.onButtonReset()
 
     def closeEvent(self, event: QCloseEvent):
@@ -235,9 +241,11 @@ class ImageManipulator(QWidget):
         self.decimate_counter += 1
 
         self.decimate_avg += value
-        if self.decimate_counter >= 4:
+        logvaluedecimated = 0
+        if self.decimate_counter >= self.decimate_factor:
             self.decimate_counter = 0
-            self.data_decimated.append(self.decimate_avg / 4)
+            self.data_decimated.append(self.decimate_avg / self.decimate_factor)
+            logvaluedecimated = math.log10(self.decimate_avg / self.decimate_factor) + 9
             self.decimate_avg = 0
 
         if len(self.data) > self.graph_num_samples:
@@ -266,13 +274,13 @@ class ImageManipulator(QWidget):
         self.text_amp_avg_value.setText("Average: " + floatToCurrent(self.i_avg))
         self.text_amp_avg_value.setX(320 - self.text_amp_avg_value.boundingRect().width()/2)
             
-        # Efficient update without clearing
-        if logvalue > self.yval_max:
-            self.yval_max = logvalue
-        if logvalue < self.yval_min:
-            self.yval_min = logvalue
-        
-        new_points = [QPointF(i/50*2, math.log10(val) + 9) for i, val in enumerate(self.data_decimated)]
-        self.data_series.replace(new_points) 
-        self.axis_y.setRange(self.yval_min - 0.5, self.yval_max + 0.5)
-        self.update()
+        if self.decimate_counter == 0:
+            # Efficient update without clearing
+            if logvaluedecimated > self.yval_max:
+                self.yval_max = logvaluedecimated
+            if logvaluedecimated < self.yval_min:
+                self.yval_min = logvaluedecimated
+            new_points = [QPointF(i/50*2, math.log10(val) + 9) for i, val in enumerate(self.data_decimated)]
+            self.data_series.replace(new_points) 
+            self.axis_y.setRange(self.yval_min - 0.5, self.yval_max + 0.5)
+            self.update()
