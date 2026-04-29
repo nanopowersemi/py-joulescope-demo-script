@@ -111,7 +111,7 @@ class Monitor:
         utc = value['time']['utc']['value'][0]
         i_avg = value['signals']['current']['avg']['value']
         v_avg = value['signals']['voltage']['avg']['value']
-        window.setAmpValue(i_avg)
+        window.setAmpValue(i_avg, v_avg)
 
     def _summary_xlsx_close(self):
         if self._summary_xlsx is not None:

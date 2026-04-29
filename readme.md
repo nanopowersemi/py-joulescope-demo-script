@@ -29,7 +29,6 @@ The script is based on Python3, which needs to be installed based on the system:
 - Show current and time when mouseover chart
 - Power/Current toggle
 - Improved scaling of GUI, support for wide aspect ratio
-- Show voltage in the graph
 - Add CR2032 battery life dial
 
 ## TODO - Completed
@@ -38,3 +37,4 @@ The script is based on Python3, which needs to be installed based on the system:
 - Fix auto scaling issue with decimation
 - Fix lines in chart, make 1uA line match 1uA number
 - Add seconds to X axis in the graph
+- Show voltage in the graph

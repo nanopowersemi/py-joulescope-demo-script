@@ -14,13 +14,13 @@ class Receiver(QObject):
     def setWidgetRef(self, ref):
         self._widget = ref
 
-    @Slot(float)
-    def setAvgValue(self, value):
-        self._widget._onSetAmpValue(value)
+    @Slot(float, float)
+    def setAvgValue(self, current, voltage):
+        self._widget._onSetAmpValue(current, voltage)
         #print(f"Value updated to: {value}")
 
 class Sender(QObject):
-    avgValueSignal = Signal(float)
+    avgValueSignal = Signal(float, float)
 
 dummy_data = [0.0, 0.000000001, 0.000000002, 0.000000005, 
                     0.00000001, 0.00000002, 0.00000005, 
@@ -113,6 +113,13 @@ class ImageManipulator(QWidget):
         self.text_amp_avg_value.setBrush(QColor("red"))
         self.scene.addItem(self.text_amp_avg_value)
 
+        self.text_voltage_value = QGraphicsSimpleTextItem("0 V")
+        self.text_voltage_value.setPos(256, 460)  # Position in scene coordinates
+        label_font = QFont("Arial", 13)
+        self.text_voltage_value.setFont(label_font)
+        self.text_voltage_value.setBrush(QColor("black"))
+        self.scene.addItem(self.text_voltage_value)
+        
         ## Create Line Chart
         # 1. Create a QLineSeries instance
         self.data = []
@@ -184,8 +191,8 @@ class ImageManipulator(QWidget):
         layout.addWidget(self.button_reset)
         self.setLayout(layout)
 
-    def setAmpValue(self, value):
-        self.sender_obj.avgValueSignal.emit(value)
+    def setAmpValue(self, current, voltage):
+        self.sender_obj.avgValueSignal.emit(current, voltage)
 
     def onButtonReset(self):
         self.data.clear()
@@ -228,7 +235,7 @@ class ImageManipulator(QWidget):
     def isTimeToExit(self):
         return self.time_to_exit
     
-    def _onSetAmpValue(self, value):
+    def _onSetAmpValue(self, value, voltage):
         # Cap values to 1nA minimum
         if value < 0.000000001:
             value = 0.000000001
@@ -270,7 +277,10 @@ class ImageManipulator(QWidget):
 
         self.text_amp_avg_value.setText("Average: " + floatToCurrent(self.i_avg))
         self.text_amp_avg_value.setX(320 - self.text_amp_avg_value.boundingRect().width()/2)
-            
+
+        self.text_voltage_value.setText(f"{voltage:.2f} V")
+        self.text_voltage_value.setX(320 - self.text_voltage_value.boundingRect().width()/2)
+
         if self.decimate_counter == 0:
             # Efficient update without clearing
             if logvaluedecimated > self.yval_max:
