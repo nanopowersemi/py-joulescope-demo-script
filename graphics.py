@@ -2,7 +2,7 @@ from PyQt6.QtWidgets import QApplication, QMainWindow, QGraphicsView, QGraphicsS
 from PyQt6.QtGui import QPixmap, QColor, QBrush, QPainter, QFont, QCloseEvent, QPalette
 from PyQt6.QtCore import Qt, QObject, QPointF
 from PyQt6.QtCore import pyqtSignal as Signal, pyqtSlot as Slot
-from PyQt6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis, QCategoryAxis
+from PyQt6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis, QBarCategoryAxis, QCategoryAxis, QAbstractAxis
 import math
 
 
@@ -48,7 +48,7 @@ class ImageManipulator(QWidget):
         self.time_to_exit = False
 
         self.bg_color = "#333333"
-        self.graph_num_samples = 30*50
+        self.graph_num_samples = 2*30*50
         self.receiver = Receiver()
         self.receiver.setWidgetRef(self)
         self.sender_obj = Sender()
@@ -133,19 +133,15 @@ class ImageManipulator(QWidget):
         self.avg_chart.addAxis(self.axis_x, Qt.AlignmentFlag.AlignBottom)
         self.axis_y = QCategoryAxis()
         self.avg_chart.addAxis(self.axis_y, Qt.AlignmentFlag.AlignLeft)
-        self.axis_x.setRange(0, self.graph_num_samples / 50)
-        self.axis_y.append("1 nA", 0.5)
-        self.axis_y.append("10 nA", 1.5)
-        self.axis_y.append("100 nA", 2.5)
-        self.axis_y.append("1 μA", 3.5)
-        self.axis_y.append("10 μA", 4.5)
-        self.axis_y.append("100 μA", 5.5)
-        self.axis_y.append("1 mA", 6.5)
-        self.axis_y.append("10 mA", 7.5)
-        self.axis_y.append("100 mA", 8.5)
-        self.axis_y.append("1 A", 9.5)
+        self.axis_x.setRange(0, 30)
+        label_list = ['1 nA', '2 nA', '5 nA', '10 nA', '20 nA', '50 nA', '100 nA', '200 nA', '500 nA', '1 μA', '2 μA', '5 μA', '10 μA', '20 μA', '50 μA', '100 μA', '200 μA', '500 μA', '1 mA', '2 mA', '5 mA', '10 mA', '20 mA', '50 mA', '100 mA', '200 mA', '500 mA', '1 A', '2 A', '5 A']
+        for i in range(0,9):
+            self.axis_y.append(label_list[i*3+0], i + 0)
+            self.axis_y.append(label_list[i*3+1], i + 0.3)
+            self.axis_y.append(label_list[i*3+2], i + 0.7)
+        self.axis_y.setLabelsPosition(QCategoryAxis.AxisLabelsPosition.AxisLabelsPositionOnValue)
+        self.axis_y.setGridLineVisible(True)
         self.axis_y.setTruncateLabels(False)
-        self.axis_y.setRange(3, 10)
         self.data_series.attachAxis(self.axis_x)
         self.data_series.attachAxis(self.axis_y)
 

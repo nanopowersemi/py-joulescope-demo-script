@@ -25,7 +25,6 @@ The script is based on Python3, which needs to be installed based on the system:
 
 ## TODO
 
-- Fix lines in chart, make 1uA line match 1uA number
 - Allow pausing of the chart
 - Show current and time when mouseover chart
 - Power/Current toggle
@@ -38,3 +37,4 @@ The script is based on Python3, which needs to be installed based on the system:
 - Remove 1 second button selector
 - Remove decimation for short time windows
 - Fix auto scaling issue with decimation
+- Fix lines in chart, make 1uA line match 1uA number
