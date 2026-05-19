@@ -306,8 +306,9 @@ class ImageManipulator(QWidget):
         self.avg_chart_proxy = self.scene.addWidget(self.avg_chart_view)
         self.avg_chart_proxy.setPos(0, 580)
 
-        self.button_reset = QPushButton("Reset Average")
-        self.button_reset.clicked.connect(self.onButtonReset)
+        self.script_paused = False
+        self.button_pause_play = QPushButton("Pause")
+        self.button_pause_play.clicked.connect(self.onButtonPausePlay)
 
         layout_range_buttons = QVBoxLayout()
         layout_range_buttons.setDirection(QVBoxLayout.Direction.LeftToRight)
@@ -330,13 +331,21 @@ class ImageManipulator(QWidget):
         layout = QVBoxLayout()
         layout.addWidget(self.view)
         layout.addLayout(layout_range_buttons)
-        layout.addWidget(self.button_reset)
+        layout.addWidget(self.button_pause_play)
         self.setLayout(layout)
 
     def setAmpValue(self, current, voltage):
         self.sender_obj.avgValueSignal.emit(current, voltage)
 
-    def onButtonReset(self):
+    def onButtonPausePlay(self):
+        self.script_paused = not self.script_paused
+        if self.script_paused:
+            self.button_pause_play.setText("Play")
+        else:
+            self.button_pause_play.setText("Pause")
+            self.onReset()
+
+    def onReset(self):
         self.data.clear()
         self.data_decimated.clear()
         self.decimate_avg = 0
@@ -349,27 +358,27 @@ class ImageManipulator(QWidget):
     def onButtonRange5sec(self):
         self.graph_num_samples = 5*50*2
         self.decimate_factor = 1
-        self.onButtonReset()
+        self.onReset()
 
     def onButtonRange30sec(self):
         self.graph_num_samples = 30*50*2
         self.decimate_factor = 2
-        self.onButtonReset()
+        self.onReset()
 
     def onButtonRange1minute(self):
         self.graph_num_samples = 60*50*2
         self.decimate_factor = 4
-        self.onButtonReset()
+        self.onReset()
 
     def onButtonRange2minute(self):
         self.graph_num_samples = 2*60*50*2
         self.decimate_factor = 4
-        self.onButtonReset()
+        self.onReset()
 
     def onButtonRange5minute(self):
         self.graph_num_samples = 5*60*50*2
         self.decimate_factor = 8
-        self.onButtonReset()
+        self.onReset()
 
     def closeEvent(self, event: QCloseEvent):
         self.time_to_exit = True
@@ -378,6 +387,9 @@ class ImageManipulator(QWidget):
         return self.time_to_exit
     
     def _onSetAmpValue(self, value, voltage):
+        if self.script_paused:
+            return
+        
         # Cap values to 1nA minimum
         if value < 0.000000001:
             value = 0.000000001
