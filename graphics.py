@@ -1,10 +1,9 @@
 from PyQt6.QtWidgets import QApplication, QMainWindow, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QVBoxLayout, QWidget, QGraphicsSimpleTextItem, QPushButton, QFrame
-from PyQt6.QtGui import QPixmap, QColor, QBrush, QPainter, QFont, QCloseEvent, QPalette
-from PyQt6.QtCore import Qt, QObject, QPointF
+from PyQt6.QtGui import QPixmap, QColor, QBrush, QPainter, QFont, QCloseEvent, QPalette, QPen
+from PyQt6.QtCore import Qt, QObject, QPointF, QRectF
 from PyQt6.QtCore import pyqtSignal as Signal, pyqtSlot as Slot
 from PyQt6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis, QBarCategoryAxis, QCategoryAxis, QAbstractAxis
 import math
-
 
 class Receiver(QObject):
     
@@ -22,15 +21,6 @@ class Receiver(QObject):
 class Sender(QObject):
     avgValueSignal = Signal(float, float)
 
-dummy_data = [0.0, 0.000000001, 0.000000002, 0.000000005, 
-                    0.00000001, 0.00000002, 0.00000005, 
-                    0.0000001, 0.0000002, 0.0000005, 
-                    0.000001, 0.000002, 0.000005, 
-                    0.00001, 0.00002, 0.00005, 
-                    0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 
-                    0.01, 0.02, 0.05, 
-                    0.1, 0.2, 0.5, 1, 2, 5, 10]
-
 def floatToCurrent(fval):
     if fval < 0.000001:
         return f"{fval * 1000000000:.1f} nA"
@@ -40,6 +30,144 @@ def floatToCurrent(fval):
         return f"{fval * 1000:.1f} mA"
     else:
         return f"{fval:.2f} A"
+
+class ChartViewWithMouseover(QChartView):
+    """QChartView subclass that draws a crosshair and tooltip on mouse hover."""
+
+    def __init__(self, chart, parent=None):
+        super().__init__(chart, parent)
+        self.setMouseTracking(True)
+
+        # Crosshair lines drawn via the scene overlay
+        self._crosshair_x = None   # vertical line item
+        self._crosshair_y = None   # horizontal line item
+        self._tooltip_bg  = None   # tooltip background rect
+        self._tooltip_txt = None   # tooltip text item
+
+        # Pen for the crosshair
+        self._crosshair_pen = QPen(QColor(200, 200, 200, 180))
+        self._crosshair_pen.setWidth(1)
+        self._crosshair_pen.setStyle(Qt.PenStyle.DashLine)
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _plot_rect(self) -> QRectF:
+        """Return the chart plot area in *view* (widget pixel) coordinates."""
+        # plotArea() is in scene coordinates of the chart's internal scene.
+        # mapToPosition / mapToValue work in that same scene space, so we
+        # need to convert to our view coordinates for drawing overlay items.
+        scene_rect = self.chart().plotArea()
+        # The chart is a QGraphicsItem inside the view's scene; map via scene.
+        top_left     = self.mapFromScene(self.chart().mapToScene(scene_rect.topLeft()))
+        bottom_right = self.mapFromScene(self.chart().mapToScene(scene_rect.bottomRight()))
+        return QRectF(QPointF(top_left),QPointF(bottom_right))
+
+    def _log_y_to_current(self, log_y: float) -> float:
+        """Convert axis Y value (log10 scale, 0=1nA, 9=1A) to amperes."""
+        # axis_y value = log10(current_A) + 9  →  current_A = 10^(y - 9)
+        return 10 ** (log_y - 9)
+
+    def _chart_value_at(self, pos) -> QPointF | None:
+        """
+        Map a view-local QPoint to chart data coordinates.
+        Returns QPointF(x_seconds, y_log) or None if outside the plot area.
+        """
+        plot = self._plot_rect()
+        if not plot.contains(QPointF(pos)):
+            return None
+
+        # mapToValue expects a point in the chart's *scene* coordinate space.
+        scene_pos = self.mapToScene(pos)
+        chart_scene_pos = self.chart().mapFromScene(scene_pos)
+        return self.chart().mapToValue(chart_scene_pos)
+
+    # ------------------------------------------------------------------
+    # Qt event overrides
+    # ------------------------------------------------------------------
+
+    def mouseMoveEvent(self, event):
+        pos = event.position().toPoint()
+        value = self._chart_value_at(pos)
+
+        if value is None:
+            self._hide_crosshair()
+        else:
+            self._show_crosshair(pos, value)
+
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        self._hide_crosshair()
+        super().leaveEvent(event)
+
+    # ------------------------------------------------------------------
+    # Crosshair drawing (painted directly on the widget via paintEvent)
+    # ------------------------------------------------------------------
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+
+        if self._crosshair_x is None:
+            return  # nothing to draw
+
+        x_view, y_view, x_data, y_data = self._crosshair_x
+        plot = self._plot_rect()
+
+        painter = QPainter(self.viewport())
+        painter.setPen(self._crosshair_pen)
+
+        # Vertical line
+        painter.drawLine(int(x_view), int(plot.top()), int(x_view), int(plot.bottom()))
+        # Horizontal line
+        painter.drawLine(int(plot.left()), int(y_view), int(plot.right()), int(y_view))
+
+        # Tooltip
+        current_A = self._log_y_to_current(y_data)
+        x_seconds = x_data
+        label = f"t={x_seconds:.1f}s  {floatToCurrent(current_A)}"
+
+        font = QFont("Arial", 9)
+        painter.setFont(font)
+        fm = painter.fontMetrics()
+        pad = 4
+        tw = fm.horizontalAdvance(label) + pad * 2
+        th = fm.height() + pad * 2
+
+        # Position tooltip so it doesn't go off-screen
+        tx = x_view + 12
+        ty = y_view - th - 6
+        if tx + tw > plot.right():
+            tx = x_view - tw - 6
+        if ty < plot.top():
+            ty = y_view + 6
+
+        # Background
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(40, 40, 40, 200))
+        painter.drawRoundedRect(int(tx), int(ty), int(tw), int(th), 3, 3)
+
+        # Text
+        painter.setPen(QColor(240, 240, 240))
+        painter.drawText(int(tx + pad), int(ty + pad + fm.ascent()), label)
+
+        painter.end()
+
+    # ------------------------------------------------------------------
+    # Show / hide helpers
+    # ------------------------------------------------------------------
+
+    def _show_crosshair(self, pos, value: QPointF):
+        """Store crosshair state and trigger a repaint."""
+        # Store as (x_pixel, y_pixel, x_data, y_data)
+        self._crosshair_x = (pos.x(), pos.y(), value.x(), value.y())
+        self.viewport().update()
+
+    def _hide_crosshair(self):
+        self._crosshair_x = None
+        self.viewport().update()
+
 
 class ImageManipulator(QWidget):
     def __init__(self):
@@ -59,7 +187,6 @@ class ImageManipulator(QWidget):
         self.yval_min = 1000
         
         self.setWindowTitle("Joulescope Current Visualizer")
-        #self.setStyleSheet("background-color: #777777;")
         pal = self.palette()
         pal.setColor(QPalette.ColorRole.Window, QColor(self.bg_color))
         self.setPalette(pal)
@@ -153,8 +280,8 @@ class ImageManipulator(QWidget):
         self.data_series.attachAxis(self.axis_x)
         self.data_series.attachAxis(self.axis_y)
 
-        # 4. Create a QChartView to display the chart
-        self.avg_chart_view = QChartView(self.avg_chart)
+        # 4. Create a ChartViewWithMouseover to display the chart
+        self.avg_chart_view = ChartViewWithMouseover(self.avg_chart)
         self.avg_chart_view.resize(640,400)
         self.avg_chart_view.setStyleSheet("background-color: transparent;")
         
