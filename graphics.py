@@ -160,8 +160,23 @@ class ChartViewWithMouseover(QChartView):
 
     def _show_crosshair(self, pos, value: QPointF):
         """Store crosshair state and trigger a repaint."""
+        x_data = value.x()
+        y_data = value.y()
+        y_view = pos.y()
+
+        # Snap y to the series data point closest to the hovered x position
+        series_list = self.chart().series()
+        if series_list:
+            pts = series_list[0].points()
+            if pts:
+                closest = min(pts, key=lambda p: abs(p.x() - x_data))
+                y_data = closest.y()
+                chart_pt = self.chart().mapToPosition(QPointF(x_data, y_data))
+                scene_pt = self.chart().mapToScene(chart_pt)
+                y_view = self.mapFromScene(scene_pt).y()
+
         # Store as (x_pixel, y_pixel, x_data, y_data)
-        self._crosshair_x = (pos.x(), pos.y(), value.x(), value.y())
+        self._crosshair_x = (pos.x(), y_view, x_data, y_data)
         self.viewport().update()
 
     def _hide_crosshair(self):
