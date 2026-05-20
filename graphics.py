@@ -217,38 +217,25 @@ class ImageManipulator(QWidget):
         self.sender_obj.avgValueSignal.connect(self.receiver.setAvgValue)
 
         # Load and add image
-        self.pixmap = QPixmap("background2.png") # Path to your image
-        self.pixmap2 = QPixmap("pointer.png")
-        self.pixmap3 = QPixmap("pointer2.png")
-        self.item = QGraphicsPixmapItem(self.pixmap)
-        self.item2 = QGraphicsPixmapItem(self.pixmap2)
-        self.item3 = QGraphicsPixmapItem(self.pixmap3)
-        self.item.setTransformOriginPoint(0,0) # Set origin to center
-        self.item.setScale(0.3125)
-        self.item.setPos(0, 0)
-        self.item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.item2.setTransformOriginPoint(64, 448) # Set origin to center
-        self.item2.setScale(0.65)
-        self.item2.setPos(256, -128)
-        self.item2.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.item3.setTransformOriginPoint(64, 448) # Set origin to center
-        self.item3.setScale(0.65)
-        self.item3.setPos(256, -128)
-        self.item3.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.scene.addItem(self.item)
-        self.scene.addItem(self.item2)
-        self.scene.addItem(self.item3)
+        self.pm_background = QPixmap("background2.png") # Path to your image
+        self.pm_pointer1 = QPixmap("pointer.png")
+        self.pm_pointer2 = QPixmap("pointer2.png")
+        self.pic_background = QGraphicsPixmapItem(self.pm_background)
+        self.pic_pointer1 = QGraphicsPixmapItem(self.pm_pointer1)
+        self.pic_pointer2 = QGraphicsPixmapItem(self.pm_pointer2)
+        self.pic_background.setTransformOriginPoint(0,0) # Set origin to center
+        self.scene.addItem(self.pic_background)
+        self.scene.addItem(self.pic_pointer1)
+        self.scene.addItem(self.pic_pointer2)
 
         # Create a QGraphicsSimpleTextItem for showing the instant current value
         self.text_amp_value = QGraphicsSimpleTextItem("---")
-        self.text_amp_value.setPos(256, 400)  # Position in scene coordinates
         label_font = QFont("Arial", 16)
         label_font.setBold(True)
         self.text_amp_value.setFont(label_font)
         self.scene.addItem(self.text_amp_value)
 
         self.text_amp_avg_value = QGraphicsSimpleTextItem("---")
-        self.text_amp_avg_value.setPos(256, 430)  # Position in scene coordinates
         label_font = QFont("Arial", 13)
         label_font.setBold(True)
         self.text_amp_avg_value.setFont(label_font)
@@ -256,7 +243,6 @@ class ImageManipulator(QWidget):
         self.scene.addItem(self.text_amp_avg_value)
 
         self.text_voltage_value = QGraphicsSimpleTextItem("0 V")
-        self.text_voltage_value.setPos(256, 460)  # Position in scene coordinates
         label_font = QFont("Arial", 13)
         self.text_voltage_value.setFont(label_font)
         self.text_voltage_value.setBrush(QColor("black"))
@@ -297,14 +283,12 @@ class ImageManipulator(QWidget):
 
         # 4. Create a ChartViewWithMouseover to display the chart
         self.avg_chart_view = ChartViewWithMouseover(self.avg_chart)
-        self.avg_chart_view.resize(640,400)
         self.avg_chart_view.setStyleSheet("background-color: transparent;")
         
         # Optional: Enable anti-aliasing for smoother lines
         self.avg_chart_view.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         self.avg_chart_proxy = self.scene.addWidget(self.avg_chart_view)
-        self.avg_chart_proxy.setPos(0, 580)
 
         self.script_paused = False
         self.button_pause_play = QPushButton("Pause")
@@ -383,6 +367,27 @@ class ImageManipulator(QWidget):
     def closeEvent(self, event: QCloseEvent):
         self.time_to_exit = True
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        new_size = event.size()
+        if new_size.width() < (new_size.height()*0.7):
+            self.dial_width = new_size.width() / 1.05
+        else:
+            self.dial_width = (new_size.height()*0.7) / 1.05
+        self.pic_background.setScale(self.dial_width / 2048)
+        self.pic_background.setPos(0, 0)
+        self.pic_background.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        self.pic_pointer1.setTransformOriginPoint(64, 448) # Set origin to center
+        self.pic_pointer1.setScale(self.dial_width / 640 * 0.65)
+        self.pic_pointer1.setPos(self.dial_width / 2 - 64, self.dial_width / 2 - 448)
+        self.pic_pointer1.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        self.pic_pointer2.setTransformOriginPoint(64, 448) # Set origin to center
+        self.pic_pointer2.setScale(self.dial_width / 640 * 0.65)
+        self.pic_pointer2.setPos(self.dial_width / 2 - 64, self.dial_width / 2 - 448)
+        self.pic_pointer2.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        self.avg_chart_view.resize(new_size.width()-40, (int)(new_size.height()*0.3))
+        self.avg_chart_proxy.setPos(0, new_size.height()*0.6)
+
     def isTimeToExit(self):
         return self.time_to_exit
     
@@ -422,19 +427,21 @@ class ImageManipulator(QWidget):
 
             rotval = - 135 + logvalue*(270/9)
             rotvalavg = - 135 + (math.log10(self.i_avg) + 9)*(270/9)
-            self.item2.setRotation(rotval)
-            self.item3.setRotation(rotvalavg)
+            self.pic_pointer1.setRotation(rotval)
+            self.pic_pointer2.setRotation(rotvalavg)
 
         # Update text boxes
         self.text_amp_value.setText(floatToCurrent(value))
-        self.text_amp_value.setX(320 - self.text_amp_value.boundingRect().width()/2)
-
         self.text_amp_avg_value.setText("Average: " + floatToCurrent(self.i_avg))
-        self.text_amp_avg_value.setX(320 - self.text_amp_avg_value.boundingRect().width()/2)
+        #self.text_amp_avg_value.setX(320 - self.text_amp_avg_value.boundingRect().width()/2)
 
         self.text_voltage_value.setText(f"{voltage:.2f} V")
-        self.text_voltage_value.setX(320 - self.text_voltage_value.boundingRect().width()/2)
+        #self.text_voltage_value.setX(320 - self.text_voltage_value.boundingRect().width()/2)
 
+        self.text_amp_value.setPos(self.dial_width / 2 - self.text_amp_value.boundingRect().width()/2, (self.dial_width/2) + 40)  # Position in scene coordinates
+        self.text_amp_avg_value.setPos(self.dial_width / 2 - self.text_amp_avg_value.boundingRect().width()/2, (self.dial_width/2) + 70)  # Position in scene coordinates
+        self.text_voltage_value.setPos(self.dial_width / 2 - self.text_voltage_value.boundingRect().width()/2, (self.dial_width/2) + 100)  # Position in scene coordinates
+        
         if self.decimate_counter == 0:
             # Efficient update without clearing
             if logvaluedecimated > self.yval_max:
