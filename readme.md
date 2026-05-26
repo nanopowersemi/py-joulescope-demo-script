@@ -16,22 +16,23 @@ The script is based on Python3, which needs to be installed based on the system:
 4) Store the files of this script in a local folder on the PC
 
 5) From this folder, install the necessary Python libraries using pip:
-    *pip install -r requirements.txt*
+
+   `*pip install -r requirements.txt*`
 
 ## Running the script
 
 1) Connect the JouleScope and run the script:
-   *python main.py*
+
+   `*python main.py*`
 
 ## TODO
-
-- Allow pausing of the chart
-- Show current and time when mouseover chart
 - Power/Current toggle
-- Improved scaling of GUI, support for wide aspect ratio
 - Add CR2032 battery life dial
 
-## TODO - Completed
+### Completed
+- Improved scaling of GUI, support for wide aspect ratio
+- Show current and time when mouseover chart
+- Allow pausing of the chart
 - Remove 1 second button selector
 - Remove decimation for short time windows
 - Fix auto scaling issue with decimation
