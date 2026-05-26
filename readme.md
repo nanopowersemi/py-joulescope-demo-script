@@ -17,13 +17,13 @@ The script is based on Python3, which needs to be installed based on the system:
 
 5) From this folder, install the necessary Python libraries using pip:
 
-   `*pip install -r requirements.txt*`
+   `pip install -r requirements.txt`
 
 ## Running the script
 
 1) Connect the JouleScope and run the script:
 
-   `*python main.py*`
+   `python main.py`
 
 ## TODO
 - Power/Current toggle
