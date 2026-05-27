@@ -217,10 +217,11 @@ class ImageManipulator(QWidget):
         self.sender_obj.avgValueSignal.connect(self.receiver.setAvgValue)
 
         # Load and add image
-        self.pm_background = QPixmap("background2.png") # Path to your image
+        self.pm_background = QPixmap("background.png") # Path to your image
         self.pm_pointer1 = QPixmap("pointer.png")
         self.pm_pointer2 = QPixmap("pointer2.png")
         self.pic_background = QGraphicsPixmapItem(self.pm_background)
+        self.pic_background.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.pic_pointer1 = QGraphicsPixmapItem(self.pm_pointer1)
         self.pic_pointer2 = QGraphicsPixmapItem(self.pm_pointer2)
         self.pic_background.setTransformOriginPoint(0,0) # Set origin to center
@@ -372,18 +373,22 @@ class ImageManipulator(QWidget):
         new_size = event.size()
         if new_size.width() < (new_size.height()*0.7):
             self.dial_width = new_size.width() / 1.05
+            self.dial_xoffset = 0
         else:
             self.dial_width = (new_size.height()*0.7) / 1.05
+            self.dial_xoffset = (new_size.width() - self.dial_width) / 2 - 15
+            self.dial_xoffset = max(0, self.dial_xoffset)
+
         self.pic_background.setScale(self.dial_width / 2048)
-        self.pic_background.setPos(0, 0)
+        self.pic_background.setPos(self.dial_xoffset, 0)
         self.pic_background.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.pic_pointer1.setTransformOriginPoint(64, 448) # Set origin to center
         self.pic_pointer1.setScale(self.dial_width / 640 * 0.65)
-        self.pic_pointer1.setPos(self.dial_width / 2 - 64, self.dial_width / 2 - 448)
+        self.pic_pointer1.setPos(self.dial_xoffset + self.dial_width / 2 - 64, self.dial_width / 2 - 448)
         self.pic_pointer1.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.pic_pointer2.setTransformOriginPoint(64, 448) # Set origin to center
         self.pic_pointer2.setScale(self.dial_width / 640 * 0.65)
-        self.pic_pointer2.setPos(self.dial_width / 2 - 64, self.dial_width / 2 - 448)
+        self.pic_pointer2.setPos(self.dial_xoffset + self.dial_width / 2 - 64, self.dial_width / 2 - 448)
         self.pic_pointer2.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.avg_chart_view.resize(new_size.width()-40, (int)(new_size.height()*0.3))
         self.avg_chart_proxy.setPos(0, new_size.height()*0.6)
@@ -438,9 +443,9 @@ class ImageManipulator(QWidget):
         self.text_voltage_value.setText(f"{voltage:.2f} V")
         #self.text_voltage_value.setX(320 - self.text_voltage_value.boundingRect().width()/2)
 
-        self.text_amp_value.setPos(self.dial_width / 2 - self.text_amp_value.boundingRect().width()/2, (self.dial_width/2) + 40)  # Position in scene coordinates
-        self.text_amp_avg_value.setPos(self.dial_width / 2 - self.text_amp_avg_value.boundingRect().width()/2, (self.dial_width/2) + 70)  # Position in scene coordinates
-        self.text_voltage_value.setPos(self.dial_width / 2 - self.text_voltage_value.boundingRect().width()/2, (self.dial_width/2) + 100)  # Position in scene coordinates
+        self.text_amp_value.setPos(self.dial_xoffset + self.dial_width / 2 - self.text_amp_value.boundingRect().width()/2, (self.dial_width/2) + 40)  # Position in scene coordinates
+        self.text_amp_avg_value.setPos(self.dial_xoffset + self.dial_width / 2 - self.text_amp_avg_value.boundingRect().width()/2, (self.dial_width/2) + 70)  # Position in scene coordinates
+        self.text_voltage_value.setPos(self.dial_xoffset + self.dial_width / 2 - self.text_voltage_value.boundingRect().width()/2, (self.dial_width/2) + 100)  # Position in scene coordinates
         
         if self.decimate_counter == 0:
             # Efficient update without clearing
