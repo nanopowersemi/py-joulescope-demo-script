@@ -27,9 +27,9 @@ The script is based on Python3, which needs to be installed based on the system:
 
 ## TODO
 - Power/Current toggle
-- Add CR2032 battery life dial
 
 ### Completed
+- Add CR2032 battery life dial
 - Improved scaling of GUI, support for wide aspect ratio
 - Show current and time when mouseover chart
 - Allow pausing of the chart
