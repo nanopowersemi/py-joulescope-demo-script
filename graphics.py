@@ -379,7 +379,7 @@ class ImageManipulator(QWidget):
             self.dial_xoffset = (new_size.width() - self.dial_width) / 2 - 15
             self.dial_xoffset = max(0, self.dial_xoffset)
 
-        self.pic_background.setScale(self.dial_width / 2048)
+        self.pic_background.setScale(self.dial_width / 1024)
         self.pic_background.setPos(self.dial_xoffset, 0)
         self.pic_background.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         self.pic_pointer1.setTransformOriginPoint(64, 448) # Set origin to center
