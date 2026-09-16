@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QApplication, QMainWindow, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QVBoxLayout, QWidget, QGraphicsSimpleTextItem, QPushButton, QFrame
+from PyQt6.QtWidgets import QApplication, QMainWindow, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QVBoxLayout, QHBoxLayout, QWidget, QGraphicsSimpleTextItem, QPushButton, QFrame, QLabel, QSizePolicy
 from PyQt6.QtGui import QPixmap, QColor, QBrush, QPainter, QFont, QCloseEvent, QPalette, QPen
 from PyQt6.QtCore import Qt, QObject, QPointF, QRectF
 from PyQt6.QtCore import pyqtSignal as Signal, pyqtSlot as Slot
@@ -34,9 +34,20 @@ def floatToCurrent(fval):
 class ChartViewWithMouseover(QChartView):
     """QChartView subclass that draws a crosshair and tooltip on mouse hover."""
 
+    # Width / height ratio for the graph.
+    # 2.2 means the graph is 2.2 times wider than it is tall.
+    ASPECT_RATIO = 1.8
+
     def __init__(self, chart, parent=None):
         super().__init__(chart, parent)
         self.setMouseTracking(True)
+
+        # Let the layout expand the chart horizontally, but calculate its
+        # preferred height from the current width so the aspect ratio stays
+        # constant while the application window is resized.
+        policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
 
         # Crosshair lines drawn via the scene overlay
         self._crosshair_x = None   # vertical line item
@@ -48,6 +59,19 @@ class ChartViewWithMouseover(QChartView):
         self._crosshair_pen = QPen(QColor(200, 200, 200, 180))
         self._crosshair_pen.setWidth(1)
         self._crosshair_pen.setStyle(Qt.PenStyle.DashLine)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return max(1, int(width / self.ASPECT_RATIO))
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        width = max(480, hint.width())
+        hint.setWidth(width)
+        hint.setHeight(self.heightForWidth(width))
+        return hint
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -200,12 +224,15 @@ class ImageManipulator(QWidget):
         self.i_avg_accumulator = 0
         self.yval_max = 0
         self.yval_min = 1000
+        self.dial_width = 500
+        self.dial_xoffset = 0
+        self.dial_yoffset = 0
         
         self.setWindowTitle("Joulescope Current Visualizer")
         pal = self.palette()
         pal.setColor(QPalette.ColorRole.Window, QColor(self.bg_color))
         self.setPalette(pal)
-        self.resize(720, 1100)
+        self.resize(1400, 750)
 
         # Scene and View setup
         self.scene = QGraphicsScene()
@@ -235,13 +262,6 @@ class ImageManipulator(QWidget):
         label_font.setBold(True)
         self.text_amp_value.setFont(label_font)
         self.scene.addItem(self.text_amp_value)
-
-        self.text_amp_avg_value = QGraphicsSimpleTextItem("---")
-        label_font = QFont("Arial", 13)
-        label_font.setBold(True)
-        self.text_amp_avg_value.setFont(label_font)
-        self.text_amp_avg_value.setBrush(QColor("red"))
-        self.scene.addItem(self.text_amp_avg_value)
 
         self.text_voltage_value = QGraphicsSimpleTextItem("0 V")
         label_font = QFont("Arial", 13)
@@ -288,8 +308,10 @@ class ImageManipulator(QWidget):
         
         # Optional: Enable anti-aliasing for smoother lines
         self.avg_chart_view.setRenderHint(QPainter.RenderHint.Antialiasing)
+        button_font = QFont("Arial", 18)
 
-        self.avg_chart_proxy = self.scene.addWidget(self.avg_chart_view)
+        
+
 
         self.script_paused = False
         self.button_pause_play = QPushButton("Pause")
@@ -312,9 +334,41 @@ class ImageManipulator(QWidget):
         self.button_range_6 = QPushButton("5 minutes")
         self.button_range_6.clicked.connect(self.onButtonRange5minute)
         layout_range_buttons.addWidget(self.button_range_6)
+        
+        self.button_range_2.setFont(button_font)
+        self.button_range_3.setFont(button_font)
+        self.button_range_4.setFont(button_font)
+        self.button_range_5.setFont(button_font)
+        self.button_range_6.setFont(button_font)
+        self.button_pause_play.setFont(button_font)
+
+        # Side-by-side instrument area: dial on the left, graph on the right
+        self.view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        # ChartViewWithMouseover already has a height-for-width size policy
+        # that maintains the selected graph aspect ratio.
+
+        top_layout = QHBoxLayout()
+        top_layout.setContentsMargins(0, 0, 0, 0)
+        top_layout.setSpacing(12)
+        # About 20% less graph width than the previous 5:7 split.
+        top_layout.addWidget(self.view, 7)
+        top_layout.addWidget(self.avg_chart_view, 6, Qt.AlignmentFlag.AlignVCenter)
+
+        # Large average-current display beneath the dial and graph.
+        # The original average font was 13 pt; 65 pt is exactly 5x larger.
+        self.label_average = QLabel("Average: ---")
+        average_font = QFont("Arial", 100)
+        average_font.setBold(True)
+        self.label_average.setFont(average_font)
+        self.label_average.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label_average.setStyleSheet("color: red;")
+        self.label_average.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         layout = QVBoxLayout()
-        layout.addWidget(self.view)
+        layout.addLayout(top_layout, 1)
+        layout.addSpacing(100)
+        layout.addWidget(self.label_average)
+        layout.addSpacing(100)
         layout.addLayout(layout_range_buttons)
         layout.addWidget(self.button_pause_play)
         self.setLayout(layout)
@@ -342,12 +396,12 @@ class ImageManipulator(QWidget):
 
     def onButtonRange5sec(self):
         self.graph_num_samples = 5*50*2
-        self.decimate_factor = 1
+        self.decimate_factor = 4
         self.onReset()
 
     def onButtonRange30sec(self):
         self.graph_num_samples = 30*50*2
-        self.decimate_factor = 2
+        self.decimate_factor = 4
         self.onReset()
 
     def onButtonRange1minute(self):
@@ -362,7 +416,7 @@ class ImageManipulator(QWidget):
 
     def onButtonRange5minute(self):
         self.graph_num_samples = 5*60*50*2
-        self.decimate_factor = 8
+        self.decimate_factor = 4
         self.onReset()
 
     def closeEvent(self, event: QCloseEvent):
@@ -370,28 +424,62 @@ class ImageManipulator(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        
+        
         new_size = event.size()
-        if new_size.width() < (new_size.height()*0.7):
-            self.dial_width = new_size.width() / 1.05
-            self.dial_xoffset = 0
-        else:
-            self.dial_width = (new_size.height()*0.7) / 1.05
-            self.dial_xoffset = (new_size.width() - self.dial_width) / 2 - 15
-            self.dial_xoffset = max(0, self.dial_xoffset)
+
+        # The layout manages the graph size.  Only the dial graphics need
+        # explicit scaling inside the left-hand QGraphicsView.
+        view_size = self.view.viewport().size()
+        available_width = max(1, view_size.width())
+        available_height = max(1, view_size.height())
+
+        # Keep the 1024x1024 background square and leave a little margin.
+        self.dial_width = min(available_width * 0.98, available_height * 0.98)
+        self.dial_xoffset = max(0, (available_width - self.dial_width) / 2)
+        dial_yoffset = max(0, (available_height - self.dial_width) / 2)
 
         self.pic_background.setScale(self.dial_width / 1024)
-        self.pic_background.setPos(self.dial_xoffset, 0)
+        self.pic_background.setPos(self.dial_xoffset, dial_yoffset)
         self.pic_background.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.pic_pointer1.setTransformOriginPoint(64, 448) # Set origin to center
+
+        self.pic_pointer1.setTransformOriginPoint(64, 448)
         self.pic_pointer1.setScale(self.dial_width / 640 * 0.65)
-        self.pic_pointer1.setPos(self.dial_xoffset + self.dial_width / 2 - 64, self.dial_width / 2 - 448)
+        self.pic_pointer1.setPos(
+            self.dial_xoffset + self.dial_width / 2 - 64,
+            dial_yoffset + self.dial_width / 2 - 448
+        )
         self.pic_pointer1.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.pic_pointer2.setTransformOriginPoint(64, 448) # Set origin to center
+
+        self.pic_pointer2.setTransformOriginPoint(64, 448)
         self.pic_pointer2.setScale(self.dial_width / 640 * 0.65)
-        self.pic_pointer2.setPos(self.dial_xoffset + self.dial_width / 2 - 64, self.dial_width / 2 - 448)
+        self.pic_pointer2.setPos(
+            self.dial_xoffset + self.dial_width / 2 - 64,
+            dial_yoffset + self.dial_width / 2 - 448
+        )
         self.pic_pointer2.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.avg_chart_view.resize(new_size.width()-40, (int)(new_size.height()*0.3))
-        self.avg_chart_proxy.setPos(0, new_size.height()*0.6)
+
+        # Store y offset for positioning current and voltage text.
+        self.dial_yoffset = dial_yoffset
+
+        # Keep the scene matched to the visible dial area.
+        self.scene.setSceneRect(0, 0, available_width, available_height)
+        
+         # ---------------------------------------------------------
+        # Scale average-current font with application size
+        # ---------------------------------------------------------
+
+        reference_size = min(new_size.width(), new_size.height())
+
+        font_size = int(reference_size * 0.10)
+
+        # Limit font size
+        font_size = max(30, min(font_size, 140))
+
+        average_font = QFont("Arial", font_size)
+        average_font.setBold(True)
+
+        self.label_average.setFont(average_font)
 
     def isTimeToExit(self):
         return self.time_to_exit
@@ -437,15 +525,20 @@ class ImageManipulator(QWidget):
 
         # Update text boxes
         self.text_amp_value.setText(floatToCurrent(value))
-        self.text_amp_avg_value.setText("Average: " + floatToCurrent(self.i_avg))
-        #self.text_amp_avg_value.setX(320 - self.text_amp_avg_value.boundingRect().width()/2)
-
+        #self.label_average.setText("Average: " + floatToCurrent(self.i_avg))
+        self.label_average.setText("" + floatToCurrent(self.i_avg)) 
         self.text_voltage_value.setText(f"{voltage:.2f} V")
         #self.text_voltage_value.setX(320 - self.text_voltage_value.boundingRect().width()/2)
 
-        self.text_amp_value.setPos(self.dial_xoffset + self.dial_width / 2 - self.text_amp_value.boundingRect().width()/2, (self.dial_width/2) + 40)  # Position in scene coordinates
-        self.text_amp_avg_value.setPos(self.dial_xoffset + self.dial_width / 2 - self.text_amp_avg_value.boundingRect().width()/2, (self.dial_width/2) + 70)  # Position in scene coordinates
-        self.text_voltage_value.setPos(self.dial_xoffset + self.dial_width / 2 - self.text_voltage_value.boundingRect().width()/2, (self.dial_width/2) + 100)  # Position in scene coordinates
+        dial_yoffset = getattr(self, "dial_yoffset", 0)
+        self.text_amp_value.setPos(
+            self.dial_xoffset + self.dial_width / 2 - self.text_amp_value.boundingRect().width()/2,
+            dial_yoffset + (self.dial_width/2) + 40
+        )
+        self.text_voltage_value.setPos(
+            self.dial_xoffset + self.dial_width / 2 - self.text_voltage_value.boundingRect().width()/2,
+            dial_yoffset + (self.dial_width/2) + 75
+        )
         
         if self.decimate_counter == 0:
             # Efficient update without clearing
