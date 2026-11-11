@@ -1,7 +1,7 @@
 import sys
 import time
 from PyQt6.QtWidgets import QApplication
-from graphics import ImageManipulator
+from graphics import ImageManipulator, STATS_HZ
 from pyjls import Writer, SignalType, DataType
 from pyjoulescope_driver import Driver
 import datetime
@@ -30,8 +30,13 @@ class Monitor:
     def __init__(self, driver, device_prefix):
         self._driver = driver
         self._device_prefix = device_prefix
-        self._fs = 2_000_000 if 'JS110' in device_prefix else 1_000_000  # Hz
-        self._summary_fs = 50  # Hz
+        # device_prefix is lowercase, e.g. 'u/js110/000415' or 'u/js220/002345'
+        self._is_js110 = 'js110' in device_prefix.lower()
+        # Native sample rate. On-instrument statistics (s/stats/scnt) are counted
+        # in native-rate samples: JS110 = 2 MHz, JS220 = 1 MHz.
+        self._fs = 2_000_000 if self._is_js110 else 1_000_000  # Hz
+        self._summary_fs = STATS_HZ  # Hz
+        self._stats_rate_reported = False
         self._summary_sample_id = 0
         self._summary_sample_id_offset = 0
         self._on_statistic_fn = self._on_statistic
@@ -109,6 +114,17 @@ class Monitor:
         """Callback for 50 Hz statistics."""
         # print(value)
         utc = value['time']['utc']['value'][0]
+        if not self._stats_rate_reported:
+            # Sanity check: print the actual statistics update rate once
+            try:
+                t = value['time']
+                s0, s1 = t['samples']['value']
+                fs = t['sample_freq']['value']
+                print(f'{self._device_prefix}: statistics at {fs / (s1 - s0):.1f} Hz '
+                      f'(expected {self._summary_fs} Hz)')
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                pass
+            self._stats_rate_reported = True
         i_avg = value['signals']['current']['avg']['value']
         v_avg = value['signals']['voltage']['avg']['value']
         window.setAmpValue(i_avg, v_avg)
@@ -128,7 +144,7 @@ class Monitor:
         self._driver.open(self._device_prefix)
         self.device_publish('h/fs', self._fs)
         self.device_publish('s/stats/scnt', self._fs // self._summary_fs)
-        if 'js110' in self._device_prefix:
+        if self._is_js110:
             self.device_publish('s/i/range/select', 'auto')
             self.device_publish('s/v/range/select', '15 V')
         else:

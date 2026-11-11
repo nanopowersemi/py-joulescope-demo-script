@@ -5,6 +5,9 @@ from PyQt6.QtCore import pyqtSignal as Signal, pyqtSlot as Slot
 from PyQt6.QtCharts import QChart, QChartView, QLineSeries, QValueAxis, QBarCategoryAxis, QCategoryAxis, QAbstractAxis
 import math
 
+# Rate at which main.py delivers statistics (setAmpValue calls), in Hz.
+STATS_HZ = 50
+
 class Receiver(QObject):
     
     def __init__(self):
@@ -215,7 +218,9 @@ class ImageManipulator(QWidget):
         self.time_to_exit = False
 
         self.bg_color = "#333333"
-        self.graph_num_samples = 2*30*50
+        self.stats_hz = STATS_HZ
+        self.graph_seconds = 30
+        self.graph_num_samples = self.graph_seconds * self.stats_hz
         self.receiver = Receiver()
         self.receiver.setWidgetRef(self)
         self.sender_obj = Sender()
@@ -275,7 +280,7 @@ class ImageManipulator(QWidget):
         self.data_decimated = []
         self.decimate_counter = 0
         self.decimate_avg = 0
-        self.decimate_factor = 4
+        self.decimate_factor = 2
         self.data_series = QLineSeries()
 
         # 2. Create a QChart instance and add the series
@@ -392,32 +397,28 @@ class ImageManipulator(QWidget):
         self.i_avg_accumulator = 0
         self.yval_max = 0
         self.yval_min = 1000
-        self.axis_x.setRange(0, self.graph_num_samples / 50 / 2)
+        self.axis_x.setRange(0, self.graph_seconds)
+
+    def setTimeRange(self, seconds, decimate_factor=2):
+        self.graph_seconds = seconds
+        self.graph_num_samples = seconds * self.stats_hz
+        self.decimate_factor = decimate_factor
+        self.onReset()
 
     def onButtonRange5sec(self):
-        self.graph_num_samples = 5*50*2
-        self.decimate_factor = 4
-        self.onReset()
+        self.setTimeRange(5)
 
     def onButtonRange30sec(self):
-        self.graph_num_samples = 30*50*2
-        self.decimate_factor = 4
-        self.onReset()
+        self.setTimeRange(30)
 
     def onButtonRange1minute(self):
-        self.graph_num_samples = 60*50*2
-        self.decimate_factor = 4
-        self.onReset()
+        self.setTimeRange(60)
 
     def onButtonRange2minute(self):
-        self.graph_num_samples = 2*60*50*2
-        self.decimate_factor = 4
-        self.onReset()
+        self.setTimeRange(2 * 60)
 
     def onButtonRange5minute(self):
-        self.graph_num_samples = 5*60*50*2
-        self.decimate_factor = 4
-        self.onReset()
+        self.setTimeRange(5 * 60)
 
     def closeEvent(self, event: QCloseEvent):
         self.time_to_exit = True
@@ -508,7 +509,7 @@ class ImageManipulator(QWidget):
             last_val = self.data.pop(0)
             self.i_avg_accumulator -= last_val
 
-        if len(self.data_decimated) > (self.graph_num_samples / 4):
+        if len(self.data_decimated) > (self.graph_num_samples // self.decimate_factor):
             self.data_decimated.pop(0)
 
         logvalue = math.log10(value) + 9
@@ -546,7 +547,8 @@ class ImageManipulator(QWidget):
                 self.yval_max = logvaluedecimated
             if logvaluedecimated < self.yval_min:
                 self.yval_min = logvaluedecimated
-            new_points = [QPointF(i/50*2, math.log10(val) + 9) for i, val in enumerate(self.data_decimated)]
+            dt = self.decimate_factor / self.stats_hz  # seconds per decimated point
+            new_points = [QPointF(i * dt, math.log10(val) + 9) for i, val in enumerate(self.data_decimated)]
             self.data_series.replace(new_points) 
             self.axis_y.setRange(self.yval_min - 0.5, self.yval_max + 0.5)
             self.update()
